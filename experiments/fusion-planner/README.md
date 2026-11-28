@@ -21,3 +21,11 @@ Next gates: inspect runtime device ownership and synchronization, validate both 
 Verified commits 411ae48 and 0e5f169; combined commit status returned no checks. Local execution was blocked by missing rustc and unavailable GPU/KVM devices. Added a branch-scoped, five-minute standalone Rust CI job in .github/workflows/fusion-planner.yml (dec45ac). Its result is pending verification; no tests are claimed to pass. No paid runner was requested.
 
 AGENTS.md explicitly requires one VkDevice per VM and runtime-owned GPU memory. Any multi-device execution therefore needs a deliberate architecture change, not a selector tweak. Keep the experiment isolated; no production code, guest ABI, dependency pin or kernel guard was changed. Next: verify CI result, then model reservation/release accounting and explicit ownership before proposing integration.
+
+## Cycle 03 — 2026-11-28
+
+Added `reservations.py` (cc2244e), an isolated Python reference model of per-device accounting. It rejects invalid and duplicate devices, chooses a compatible device with sufficient individual capacity, serializes reservations and releases with a lock, and rejects foreign, forged or already released handles. It uses a fixed budget snapshot and is not a Vulkan allocator. GPU completion must be established by the caller before releasing a resource; this model does not implement GPU fences or cross-device transfers.
+
+Validation: `python3 experiments/fusion-planner/reservations.py -v` on Python 3.13.5, seven tests passed, including 64 concurrent one-unit requests against two simulated devices with capacity four and two. The local tested Git blob SHA `92b73aff68ded63e12a37f46ef592fcce625db64` matches the fetched published blob. No hardware or guest boot was tested. Rust, QEMU, vulkaninfo, KVM and GPU devices were unavailable locally. The combined status returned no statuses and the connector's PR-only workflow query returned no runs for dec45ac; push CI remains unverified.
+
+Next: port the reference invariants to Rust, obtain a verified Rust test run, and collect real Vulkan device capabilities and memory budgets. Keep runtime ownership, the single VkDevice per VM contract, guest ABI, dependency pins and integrity checks unchanged. No merge or paid runner was requested.
