@@ -29,3 +29,11 @@ Added `reservations.py` (cc2244e), an isolated Python reference model of per-dev
 Validation: `python3 experiments/fusion-planner/reservations.py -v` on Python 3.13.5, seven tests passed, including 64 concurrent one-unit requests against two simulated devices with capacity four and two. The local tested Git blob SHA `92b73aff68ded63e12a37f46ef592fcce625db64` matches the fetched published blob. No hardware or guest boot was tested. Rust, QEMU, vulkaninfo, KVM and GPU devices were unavailable locally. The combined status returned no statuses and the connector's PR-only workflow query returned no runs for dec45ac; push CI remains unverified.
 
 Next: port the reference invariants to Rust, obtain a verified Rust test run, and collect real Vulkan device capabilities and memory budgets. Keep runtime ownership, the single VkDevice per VM contract, guest ABI, dependency pins and integrity checks unchanged. No merge or paid runner was requested.
+
+## 2026-12-01 — Compute placement CI
+
+Published `allocation.py` (6403462) and `test_allocation.py` (c13be9e). The existing CI only ran the Rust planner and reservation reference model, leaving placement regressions unchecked. Commit e7912a5 adds Python unittest discovery before Rust compilation without removing any existing checks.
+
+Local validation on Python 3.13.5: `python3 -m unittest discover -v -p 'test_*.py'` from the planner directory passed 10 tests; `python3 -m py_compile allocation.py test_allocation.py` passed. Both local Git blob hashes matched the remote files. These tests use simulated device reports. Push CI is not verified; combined status returned no statuses for c13be9e. Rust is unavailable locally and direct Git access failed DNS resolution. The GitHub contents API successfully updated the workflow.
+
+Next: publish and test a Vulkan probe (currently absent on the branch), verify CI results, and connect actual device reports to placement. Acceptance: distinguish missing loader, incompatible driver and enumerated devices; report per-device compute queues and heap capacity without treating capacity as available budget. Physical AMD/NVIDIA execution, Metal and guest boots remain untested. No production runtime or integrity protection changed.
