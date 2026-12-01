@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Test Python compute placement
+        run: python3 -m unittest discover -s experiments/fusion-planner -p 'test_*.py' -v
       - name: Compile and test standalone planner
         run: |
           rustc +stable --version
