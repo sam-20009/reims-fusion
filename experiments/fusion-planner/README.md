@@ -37,3 +37,16 @@ Published `allocation.py` (6403462) and `test_allocation.py` (c13be9e). The exis
 Local validation on Python 3.13.5: `python3 -m unittest discover -v -p 'test_*.py'` from the planner directory passed 10 tests; `python3 -m py_compile allocation.py test_allocation.py` passed. Both local Git blob hashes matched the remote files. These tests use simulated device reports. Push CI is not verified; combined status returned no statuses for c13be9e. Rust is unavailable locally and direct Git access failed DNS resolution. The GitHub contents API successfully updated the workflow.
 
 Next: publish and test a Vulkan probe (currently absent on the branch), verify CI results, and connect actual device reports to placement. Acceptance: distinguish missing loader, incompatible driver and enumerated devices; report per-device compute queues and heap capacity without treating capacity as available budget. Physical AMD/NVIDIA execution, Metal and guest boots remain untested. No production runtime or integrity protection changed.
+
+
+## 2026-12-02 — Placement heuristic regression
+
+A counterexample showed that the previous largest-remaining-device heuristic could strand feasible work: with device budgets 8 and 7 and jobs 7, 6 and 2, placing the 7-byte job on the 8-byte device left the 2-byte job unable to fit after the 6-byte job took the 7-byte device. The total work was feasible (7 on 7; 6+2 on 8), but the planner returned partial.
+
+Changed the heuristic to process jobs largest-first and assign each to the tightest fitting remaining device, with device-index tie-breaking. Output assignments retain input job order. This is a deterministic heuristic, not an optimal bin-packing guarantee. Individual device budgets remain isolated; no VRAM pooling or execution is implied.
+
+Validation: 12 Python placement tests passed locally on Python 3.13. The new regression, split placement, stable output ordering, single-device fallback, no-pooling, capacity clamp, unavailable probe and invalid-input paths passed. Python byte-compilation passed. An initial test invocation exposed a stale imported module in the local test harness; clearing the module cache and rerunning produced the clean 12/12 result. Rust workspace, Vulkan hardware, guest boot and physical AMD/NVIDIA tests were not run. GitHub Actions status is pending verification.
+
+Important discovery: the production Vulkan layer already enumerates physical devices in `crates/reims-vgpu-vulkan/src/os/wsi.rs::seen`, reporting name, type, vendor/device IDs, API/driver versions, graphics+compute queue availability, largest device-local heap, UUID, DRM nodes and PCI address when supported. The runtime deliberately opens one VkDevice per VM. The missing work is richer per-device queue/memory/extension diagnostics and feeding trustworthy budgets into the isolated planner—not a second competing Vulkan enumerator.
+
+Next: extend the existing `Seen` diagnostics without changing device selection or the one-VkDevice-per-VM contract; separately expose per-heap sizes/types and queue-family details, add unit coverage, and verify the affected platform checks. Keep physical budgets distinct from heap capacity and do not infer free memory from heap size.
