@@ -50,3 +50,12 @@ Validation: 12 Python placement tests passed locally on Python 3.13. The new reg
 Important discovery: the production Vulkan layer already enumerates physical devices in `crates/reims-vgpu-vulkan/src/os/wsi.rs::seen`, reporting name, type, vendor/device IDs, API/driver versions, graphics+compute queue availability, largest device-local heap, UUID, DRM nodes and PCI address when supported. The runtime deliberately opens one VkDevice per VM. The missing work is richer per-device queue/memory/extension diagnostics and feeding trustworthy budgets into the isolated planner—not a second competing Vulkan enumerator.
 
 Next: extend the existing `Seen` diagnostics without changing device selection or the one-VkDevice-per-VM contract; separately expose per-heap sizes/types and queue-family details, add unit coverage, and verify the affected platform checks. Keep physical budgets distinct from heap capacity and do not infer free memory from heap size.
+
+
+## 2026-12-02 — CI verification and Vulkan source correction
+
+Verified the push workflow for HEAD `47ee9aca16b0c534c504ddf23535a912164ce230`: GitHub Actions run [46992316568](https://github.com/sam-20009/reims-fusion/actions/runs/46992316568) completed successfully. Job `unit` passed all steps: Python compute-placement unittest discovery, standalone Rust planner compilation/tests with `-D warnings`, and the Python reservation reference model. This confirms the branch's planner CI at that commit; it does not validate the production Vulkan crate, physical GPUs, QEMU, or guest boots.
+
+Correction to the previous backlog wording: a production Vulkan probe is **not absent**. `crates/reims-vgpu-vulkan/src/os/wsi.rs::seen` is already the production physical-device probe. It currently records the largest device-local heap and a boolean indicating whether any queue family supports both graphics and compute. It does not preserve individual heap records, queue-family indices/flags/counts, or a complete per-device extension inventory in `Seen`. The next implementation should enrich this existing probe and its tests, not add a competing probe.
+
+Current remote validation boundary: the workflow above is PASS for the isolated planner only. The Rust Vulkan crate's platform checks, runtime behaviour, physical AMD/NVIDIA enumeration, and guest boots remain NOT TESTED in this execution. No production source was changed.
